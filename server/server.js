@@ -25,10 +25,18 @@ const app = express();
 app.set('trust proxy', 1);
 const server = http.createServer(app);
 
-const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
+const defaultOrigins = [
+  'http://localhost:5173',
+  'https://client-ycsd.vercel.app',
+  'https://client-rho-peach-11.vercel.app',
+];
+
+const envOrigins = (process.env.CLIENT_URL || '')
   .split(',')
   .map((url) => url.trim().replace(/\/+$/, ''))
   .filter(Boolean);
+
+const allowedOrigins = Array.from(new Set([...defaultOrigins, ...envOrigins]));
 
 const corsOriginCheck = (origin, callback) => {
   if (!origin) return callback(null, true);
@@ -36,7 +44,7 @@ const corsOriginCheck = (origin, callback) => {
   if (allowedOrigins.includes(normalized) || allowedOrigins.includes('*')) {
     return callback(null, true);
   }
-  return callback(new Error(`CORS blocked for origin: ${origin}`));
+  return callback(null, false);
 };
 
 const io = new Server(server, {
