@@ -22,13 +22,26 @@ const subscriptionRoutes = require('./routes/subscriptionRoutes');
 const compostRoutes = require('./routes/compostRoutes');
 
 const app = express();
+app.set('trust proxy', 1);
 const server = http.createServer(app);
 
-const clientOrigin = process.env.CLIENT_URL || 'http://localhost:5173';
+const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
+  .split(',')
+  .map((url) => url.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
+const corsOriginCheck = (origin, callback) => {
+  if (!origin) return callback(null, true);
+  const normalized = origin.replace(/\/+$/, '');
+  if (allowedOrigins.includes(normalized) || allowedOrigins.includes('*')) {
+    return callback(null, true);
+  }
+  return callback(new Error(`CORS blocked for origin: ${origin}`));
+};
 
 const io = new Server(server, {
   cors: {
-    origin: clientOrigin,
+    origin: corsOriginCheck,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
     credentials: true,
   },
@@ -81,7 +94,7 @@ io.on('connection', (socket) => {
 // Middleware
 app.use(
   cors({
-    origin: clientOrigin,
+    origin: corsOriginCheck,
     credentials: true,
   })
 );
@@ -93,6 +106,10 @@ app.use(cookieParser());
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // Health check
+app.get('/', (req, res) => {
+  res.json({ status: 'ok', service: 'HarvestLink API', timestamp: new Date().toISOString() });
+});
+
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
