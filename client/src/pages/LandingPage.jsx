@@ -22,11 +22,16 @@ const LandingPage = () => {
     activePartners: 0,
   });
 
+  const [statsLoading, setStatsLoading] = useState(true);
+
   useEffect(() => {
     api
       .get('/admin/public-stats')
       .then(({ data }) => setStats(data))
-      .catch(() => {});
+      .catch((err) => {
+        console.error('Failed to load landing stats:', err.userMessage || err.message);
+      })
+      .finally(() => setStatsLoading(false));
   }, []);
 
   return (

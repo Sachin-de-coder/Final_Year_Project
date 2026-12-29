@@ -1,4 +1,8 @@
-const SOCKET_BASE = import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000';
+const FALLBACK_SOCKET_BASE = import.meta.env.PROD
+  ? 'https://final-year-project-1-xdyc.onrender.com'
+  : 'http://localhost:5000';
+
+const SOCKET_BASE = import.meta.env.VITE_SOCKET_URL || FALLBACK_SOCKET_BASE;
 
 export const getMediaUrl = (url) => {
   if (!url) return '';

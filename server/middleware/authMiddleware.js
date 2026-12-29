@@ -31,6 +31,7 @@ const verifyToken = async (req, res, next) => {
     req.user = user;
     next();
   } catch (error) {
+    console.error('verifyToken error:', error.message);
     return res.status(401).json({ message: 'Not authorized, invalid or expired token' });
   }
 };
@@ -70,8 +71,8 @@ const optionalVerifyToken = async (req, res, next) => {
         req.user = user;
       }
     }
-  } catch {
-    // ignore invalid optional token
+  } catch (error) {
+    console.warn('optionalVerifyToken ignored invalid token:', error.message);
   }
   next();
 };

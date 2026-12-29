@@ -5,7 +5,11 @@ import api from '../services/api';
 
 const AuthContext = createContext(null);
 
-const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000';
+const FALLBACK_SOCKET_URL = import.meta.env.PROD
+  ? 'https://final-year-project-1-xdyc.onrender.com'
+  : 'http://localhost:5000';
+
+const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || FALLBACK_SOCKET_URL;
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
@@ -19,8 +23,8 @@ export const AuthProvider = ({ children }) => {
       const { data } = await api.get('/notifications');
       setNotifications(data.notifications || []);
       setUnreadCount(data.unreadCount || 0);
-    } catch {
-      // ignore if not logged in
+    } catch (err) {
+      console.error('Failed to fetch notifications:', err.userMessage || err.message);
     }
   }, []);
 
@@ -35,9 +39,12 @@ export const AuthProvider = ({ children }) => {
       const { data } = await api.get('/auth/me');
       setUser(data.user);
       fetchNotifications();
-    } catch {
-      localStorage.removeItem('token');
-      setUser(null);
+    } catch (err) {
+      console.error('Session refresh failed:', err.userMessage || err.message);
+      if (err.response?.status === 401 || err.response?.status === 403) {
+        localStorage.removeItem('token');
+        setUser(null);
+      }
     } finally {
       setLoading(false);
     }
@@ -56,9 +63,16 @@ export const AuthProvider = ({ children }) => {
       return;
     }
 
-    const newSocket = io(SOCKET_URL, { withCredentials: true });
+    const newSocket = io(SOCKET_URL, {
+      withCredentials: true,
+      reconnectionAttempts: 5,
+      timeout: 15000,
+    });
     newSocket.on('connect', () => {
       newSocket.emit('join_user_room', user._id);
+    });
+    newSocket.on('connect_error', (err) => {
+      console.error('Socket connection error:', err.message);
     });
 
     newSocket.on('notification', (notif) => {
@@ -100,6 +114,7 @@ export const AuthProvider = ({ children }) => {
     setNotifications([]);
     setUnreadCount(0);
     if (socket) socket.disconnect();
+    api.post('/auth/logout').catch(() => {});
   };
 
   const markNotificationRead = async (id) => {

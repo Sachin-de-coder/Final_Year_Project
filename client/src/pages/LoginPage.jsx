@@ -18,16 +18,20 @@ const LoginPage = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSubmitting(true);
+    setErrorMsg('');
     try {
       const user = await login(email, password);
       toast.success(`Welcome back, ${user.name}!`);
       navigate(`/${user.role}`);
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Login failed');
+      const msg = err.userMessage || err.response?.data?.message || 'Login failed. Please try again.';
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setSubmitting(false);
     }
@@ -51,6 +55,12 @@ const LoginPage = () => {
             Access your Donor, NGO, Volunteer, or Admin workspace
           </p>
         </div>
+
+        {errorMsg && (
+          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+            {errorMsg}
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>

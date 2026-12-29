@@ -2,7 +2,20 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const { uploadFile } = require('../config/cloudinary');
 
+const cookieOptions = () => {
+  const isProd = process.env.NODE_ENV === 'production';
+  return {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: isProd ? 'none' : 'lax',
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+  };
+};
+
 const generateToken = (id) => {
+  if (!process.env.JWT_SECRET) {
+    throw new Error('JWT_SECRET environment variable is not configured on the server');
+  }
   return jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '7d' });
 };
 
@@ -96,13 +109,14 @@ const register = async (req, res) => {
     });
 
     const token = generateToken(user._id);
+    res.cookie('token', token, cookieOptions());
 
     res.status(201).json({
       token,
       user: formatUser(user),
     });
   } catch (error) {
-    console.error('Register error:', error);
+    console.error('Register error:', error.message, '\n', error.stack);
     res.status(500).json({ message: error.message || 'Server error during registration' });
   }
 };
@@ -134,14 +148,20 @@ const login = async (req, res) => {
     }
 
     const token = generateToken(user._id);
+    res.cookie('token', token, cookieOptions());
 
     res.json({
       token,
       user: formatUser(user),
     });
   } catch (error) {
-    console.error('Login error:', error);
-    res.status(500).json({ message: 'Server error during login' });
+    console.error('Login error:', error.message, '\n', error.stack);
+    res.status(500).json({
+      message:
+        process.env.NODE_ENV === 'production'
+          ? 'Login service error. Please check server logs or try again.'
+          : error.message || 'Server error during login',
+    });
   }
 };
 
@@ -189,4 +209,16 @@ const updateProfile = async (req, res) => {
   }
 };
 
-module.exports = { register, login, getMe, updateProfile };
+// @desc    Logout user & clear auth cookie
+// @route   POST /api/auth/logout
+const logout = (req, res) => {
+  const isProd = process.env.NODE_ENV === 'production';
+  res.clearCookie('token', {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: isProd ? 'none' : 'lax',
+  });
+  res.json({ message: 'Logged out successfully' });
+};
+
+module.exports = { register, login, logout, getMe, updateProfile };
